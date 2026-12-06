@@ -970,7 +970,7 @@ class HudScene extends Phaser.Scene {
       { k: 'nitro', x: this.W - 400, y: this.H - 82, r: 52, label: '⚡', sub: 'NITRO', has: p => p.nitro > 0 && p.nitroT <= 0 }
     ];   // buttons are only shown when the player actually has that weapon / item
     // steering wheel (left thumb): left/right only, works like the arrows but smooth; the whole lower left area reacts
-    this.stick = { r: 92, x: 150, y: this.H - 140, kx: 0, id: null };
+    this.stick = { r: 115, x: 152, y: this.H - 136, kx: 0, id: null };
     this.touchG = this.add.graphics();
     this.touchTxt = this.tbtn.map(b => [
       this.add.text(b.x, b.y - (b.sub ? 6 : 0), b.label, { fontFamily: FONT_B, fontSize: Math.round(b.r * 0.6) + 'px', color: '#ffffff', resolution: 2 }).setOrigin(0.5).setAlpha(0.85),
@@ -1012,8 +1012,8 @@ class HudScene extends Phaser.Scene {
       g.lineStyle(3, 0xffffff, 0.5).strokeCircle(st.x, st.y, st.r);
       g.fillStyle(0xffffff, 0.18).fillRoundedRect(st.x - st.r + 18, st.y - 7, (st.r - 18) * 2, 14, 7);   // left/right groove
       for (const s of [-1, 1]) {             // arrows on both sides, lit while turning that way
-        const lit = turning && Math.sign(tc.stickX) === s, cx = st.x + s * (st.r - 26);
-        g.fillStyle(lit ? 0xffe14a : 0xffffff, lit ? 0.95 : 0.55).fillTriangle(cx + s * 14, st.y, cx - s * 8, st.y - 16, cx - s * 8, st.y + 16);
+        const lit = turning && Math.sign(tc.stickX) === s, q = st.r / 92, cx = st.x + s * (st.r - 26 * q);
+        g.fillStyle(lit ? 0xffe14a : 0xffffff, lit ? 0.95 : 0.55).fillTriangle(cx + s * 14 * q, st.y, cx - s * 8 * q, st.y - 16 * q, cx - s * 8 * q, st.y + 16 * q);
       }
       g.fillStyle(turning ? 0xffe14a : 0xffffff, turning ? 0.75 : 0.45).fillCircle(st.x + st.kx, st.y, st.r * 0.4);
       g.lineStyle(3, 0x000000, 0.35).strokeCircle(st.x + st.kx, st.y, st.r * 0.4);
