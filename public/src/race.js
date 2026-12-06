@@ -881,12 +881,12 @@ class HudScene extends Phaser.Scene {
     this.txt = txt;
     // status panel
     const pg = this.add.graphics();
-    pg.fillStyle(0x000000, 0.45).fillRoundedRect(14, 14, 300, 132, 12);
+    pg.fillStyle(0x000000, 0.45).fillRoundedRect(14, 14, 340, 132, 12);
     this.posT = txt(30, 18, '', 46, '#ffe14a');
     this.posL = txt(30 + 2, 72, t('pos'), 14, '#cccccc', { strokeThickness: 3 });
-    this.lapT = txt(180, 24, '', 30, '#ffffff');
-    this.lapL = txt(182, 60, t('lap'), 14, '#cccccc', { strokeThickness: 3 });
-    this.cashT = txt(298, 98, '', 20, '#7dff6a').setOrigin(1, 0);
+    this.lapT = txt(150, 24, '', 30, '#ffffff');
+    this.lapL = txt(152, 60, t('lap'), 14, '#cccccc', { strokeThickness: 3 });
+    this.cashT = txt(338, 28, '', 22, '#7dff6a').setOrigin(1, 0);   // own spot top right, clear of the mine/nitro row
     this.hpG = this.add.graphics();
     this.ammoT = txt(30, 94, '', 18, '#ffd36a');
     this.mineT = txt(168, 94, '', 18, '#ff9a8a');
@@ -1041,8 +1041,8 @@ class HudScene extends Phaser.Scene {
     this.cashT.setText(r.playerCash + r.playerBounty > 0 ? '+' + money(r.playerCash + r.playerBounty) : '');
     const hg = this.hpG; hg.clear();
     const f = clamp(p.hp / p.maxHp, 0, 1);
-    hg.fillStyle(0x000000, 0.6).fillRoundedRect(28, 124, 272, 14, 5);
-    hg.fillStyle(f > 0.5 ? 0x4ad04a : f > 0.25 ? 0xffb020 : 0xff3a2a, 1).fillRoundedRect(30, 126, Math.max(2, 268 * f), 10, 4);
+    hg.fillStyle(0x000000, 0.6).fillRoundedRect(28, 124, 312, 14, 5);
+    hg.fillStyle(f > 0.5 ? 0x4ad04a : f > 0.25 ? 0xffb020 : 0xff3a2a, 1).fillRoundedRect(30, 126, Math.max(2, 308 * f), 10, 4);
     // minimap dots + standings
     const dg = this.dotG; dg.clear();
     const lg = this.listG; lg.clear();

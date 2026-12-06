@@ -21,8 +21,9 @@ const MX = (GW - UW) / 2;                    // menus scroll by -MX to stay cent
 const MOBILE_UI = (() => { try { return window.matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 520; } catch (e) { return false; } })();
 // phones render at a lower internal resolution (fill-rate is the bottleneck on budget GPUs); cameras zoom by RS
 const RS = MOBILE_UI ? 0.7 : 1;
-// phones get an easier game (touch steering is harder than a keyboard): slower rivals, less damage taken, worse rival aim
-const PHONE_EASY = MOBILE_UI ? { aiPace: 0.95, dmgTaken: 0.7, aiSpread: 1.5 } : { aiPace: 1, dmgTaken: 1, aiSpread: 1 };
+// difficulty knobs for phones (rival pace, damage taken from rivals, rival aim spread); 1 = same as desktop.
+// A phone-only easier setting (0.95 / 0.7 / 1.5) was tried and turned out too easy.
+const PHONE_EASY = { aiPace: 1, dmgTaken: 1, aiSpread: 1 };
 const FONT = '"Arial Black", "Segoe UI Black", Impact, sans-serif';
 const FONT_B = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
