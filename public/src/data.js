@@ -5,9 +5,15 @@
 
 const GH = 720, UW = 1280;                   // UW = width of the centered menu layout
 // game width follows the screen's aspect ratio (landscape), so wide phones are filled edge to edge
+// phones outside Poki go fullscreen on the first tap (address bar hidden): size the game for the whole screen then
+const FULLSCREEN_TAP = (() => { try {
+  return !/poki/i.test(location.hostname) && window.matchMedia('(pointer: coarse)').matches &&
+    !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+} catch (e) { return false; } })();
 const GW = (() => {
   try {
-    const w = window.innerWidth || UW, h = window.innerHeight || GH, a = Math.max(w, h) / Math.max(1, Math.min(w, h));
+    const w = (FULLSCREEN_TAP ? screen.width : window.innerWidth) || UW, h = (FULLSCREEN_TAP ? screen.height : window.innerHeight) || GH;
+    const a = Math.max(w, h) / Math.max(1, Math.min(w, h));
     return Math.round(Math.min(1800, Math.max(UW, GH * a)) / 2) * 2;
   } catch (e) { return UW; }
 })();

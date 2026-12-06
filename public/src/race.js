@@ -249,6 +249,12 @@ class RaceScene extends Phaser.Scene {
     }
     if (k.left.isDown || k.a.isDown || tc.left) steer -= 1;
     if (k.right.isDown || k.d.isDown || tc.right) steer += 1;
+    if (tc.active && tc.stick) {            // phones: one stick, pushed the way the car should drive
+      const diff = angDiff(car.a, tc.stickA);
+      if (Math.abs(diff) < 2.7 || !car.stickSide) car.stickSide = Math.sign(diff) || 1;   // no flip-flop when aiming straight behind
+      const d = Math.abs(diff) < 2.7 ? diff : car.stickSide * Math.PI;
+      steer = clamp(d * 2.6, -1, 1) * (car.fwd < -5 ? -1 : 1);   // backing up: still swing the nose toward the stick
+    }
     const mineNow = k.mine.isDown || k.mine2.isDown || tc.mine, nitroNow = k.nitro.isDown || k.nitro2.isDown || tc.nitro;
     // weapon switching: Q (or the touch button) cycles, 1/2/3 pick directly
     const wpnNow = k.wpn.isDown || tc.wpn;
@@ -957,14 +963,14 @@ class HudScene extends Phaser.Scene {
     const coarse = (() => { try { return navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
     this.touchOn = coarse || !!G.touch;
     this.tbtn = [
-      { k: 'left', x: 100, y: this.H - 105, r: 74, label: '◀' },
-      { k: 'right', x: 268, y: this.H - 105, r: 74, label: '▶' },
       { k: 'fire', x: this.W - 105, y: this.H - 115, r: 78, label: '●', sub: 'GUN', has: p => p.ammo > 0 },
       { k: 'flame', x: this.W - 268, y: this.H - 82, r: 58, label: '🔥', sub: 'FLAME', has: p => p.flameFuel > 0 },
       { k: 'rocket', x: this.W - 112, y: this.H - 272, r: 56, label: '➤', sub: 'ROCKET', has: p => p.rockets > 0 },
       { k: 'mine', x: this.W - 262, y: this.H - 232, r: 52, label: '✸', sub: 'MINE', has: p => p.mines > 0 },
       { k: 'nitro', x: this.W - 400, y: this.H - 82, r: 52, label: '⚡', sub: 'NITRO', has: p => p.nitro > 0 && p.nitroT <= 0 }
     ];   // buttons are only shown when the player actually has that weapon / item
+    // steering stick (left thumb): appears where the thumb lands in the lower left part of the screen
+    this.stick = { r: 84, hx: 170, hy: this.H - 150, x: 170, y: this.H - 150, kx: 0, ky: 0, id: null };
     this.touchG = this.add.graphics();
     this.touchTxt = this.tbtn.map(b => [
       this.add.text(b.x, b.y - (b.sub ? 6 : 0), b.label, { fontFamily: FONT_B, fontSize: Math.round(b.r * 0.6) + 'px', color: '#ffffff', resolution: 2 }).setOrigin(0.5).setAlpha(0.85),
@@ -978,11 +984,40 @@ class HudScene extends Phaser.Scene {
     const g = this.touchG; g.clear();
     const avail = b => !b.has || (pl && !pl.dead && !pl.finished && b.has(pl));
     this.tbtn.forEach((b, i) => this.touchTxt[i].forEach(o => o && o.setVisible(on && avail(b))));
-    const state = {};
-    if (on) for (const p of this.input.manager.pointers) {
+    const state = {}, st = this.stick, cam = this.cameras.main;
+    // the stick keeps the pointer that started it; a new touch in the lower left starts it again
+    let sp = on && st.id !== null ? this.input.manager.pointers.find(p => p.id === st.id && p.isDown) : null;
+    if (!sp && on) for (const p of this.input.manager.pointers) {
       if (!p.isDown) continue;
-      const wp = this.cameras.main.getWorldPoint(p.x, p.y);
+      const d = cam.getWorldPoint(p.downX, p.downY);
+      if (d.x < this.W * 0.42 && d.y > this.H * 0.3) {
+        sp = p; st.id = p.id;
+        st.x = clamp(d.x, st.r + 12, this.W * 0.42); st.y = clamp(d.y, this.H * 0.3 + st.r * 0.5, this.H - st.r - 12);
+        break;
+      }
+    }
+    tc.stick = false;
+    if (sp) {
+      const wp = cam.getWorldPoint(sp.x, sp.y), dx = wp.x - st.x, dy = wp.y - st.y, len = Math.hypot(dx, dy);
+      const k = len > st.r ? st.r / len : 1;
+      st.kx = dx * k; st.ky = dy * k;
+      if (len > st.r * 0.2) { tc.stick = true; tc.stickA = Math.atan2(dy / VIEW_IY, dx); }   // screen -> tilted world direction
+    } else { st.id = null; st.x = st.hx; st.y = st.hy; st.kx = st.ky = 0; }
+    if (on) for (const p of this.input.manager.pointers) {
+      if (!p.isDown || p === sp) continue;
+      const wp = cam.getWorldPoint(p.x, p.y);
       for (const b of this.tbtn) if (avail(b) && Math.hypot(wp.x - b.x, wp.y - b.y) < b.r * 1.25) state[b.k] = true;
+    }
+    if (on && pl && !pl.dead && !pl.finished) {
+      g.fillStyle(0x000000, sp ? 0.38 : 0.28).fillCircle(st.x, st.y, st.r);
+      g.lineStyle(3, 0xffffff, 0.5).strokeCircle(st.x, st.y, st.r);
+      g.fillStyle(0xffffff, 0.35);
+      for (let i = 0; i < 4; i++) {          // small direction ticks around the ring
+        const a = i * Math.PI / 2, cx = st.x + Math.cos(a) * (st.r - 14), cy = st.y + Math.sin(a) * (st.r - 14);
+        g.fillTriangle(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8, cx + Math.cos(a + 2.2) * 7, cy + Math.sin(a + 2.2) * 7, cx + Math.cos(a - 2.2) * 7, cy + Math.sin(a - 2.2) * 7);
+      }
+      g.fillStyle(tc.stick ? 0xffe14a : 0xffffff, tc.stick ? 0.75 : 0.45).fillCircle(st.x + st.kx, st.y + st.ky, st.r * 0.42);
+      g.lineStyle(3, 0x000000, 0.35).strokeCircle(st.x + st.kx, st.y + st.ky, st.r * 0.42);
     }
     for (const b of this.tbtn) {
       tc[b.k] = !!state[b.k];

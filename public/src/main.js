@@ -10,6 +10,24 @@ document.addEventListener('visibilitychange', () => Sound.suspend(document.hidde
 // a page-level preventDefault would make Phaser ignore those keys)
 window.addEventListener('wheel', e => e.preventDefault(), { passive: false });
 
+// phones (outside Poki): a tap enters fullscreen so the browser's address bar does not eat the screen,
+// and the screen is locked to landscape; leaving fullscreen (back gesture) is undone by the next tap
+if (FULLSCREEN_TAP) {
+  let busy = 0;
+  const goFull = () => {
+    if (document.fullscreenElement || document.webkitFullscreenElement || Date.now() < busy) return;
+    busy = Date.now() + 1000;                 // touchend and pointerup both fire for one tap
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    try {
+      const p = req.call(el, { navigationUI: 'hide' });
+      const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { } };
+      if (p && p.then) p.then(lock, () => {}); else lock();
+    } catch (e) { }
+  };
+  // touchend / pointerup carry the user activation that requestFullscreen needs
+  ['touchend', 'pointerup'].forEach(ev => window.addEventListener(ev, goFull, { capture: true, passive: true }));
+}
+
 Poki.init().then(() => {
   window.__game = new Phaser.Game({
     type: Phaser.AUTO,
