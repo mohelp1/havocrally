@@ -237,7 +237,6 @@ class GarageScene extends Phaser.Scene {
     if (!c.bazooka) rows.push({ name: t('bazooka'), desc: STR.upDesc.bazooka, count: '', full: false, cost: BAZOOKA_COST, buy: () => { c.bazooka = true; c.rockets = Math.max(c.rockets || 0, 2); } });
     else rows.push({ name: t('rockets'), desc: STR.upDesc.rockets, count: `${c.rockets || 0} / ${ROCKET_MAX}`, full: (c.rockets || 0) >= ROCKET_MAX, cost: ROCKET_PACK, buy: () => { c.rockets = Math.min(ROCKET_MAX, (c.rockets || 0) + 2); } });
     rows.push({ name: t('mines'), desc: STR.upDesc.mines, count: `${c.mines} / ${MINE_MAX}`, full: c.mines >= MINE_MAX, cost: MINE_PACK, buy: () => { c.mines = Math.min(MINE_MAX, c.mines + 3); } });
-    rows.push({ name: t('nitro'), desc: STR.upDesc.nitro, count: `${c.nitro} / ${NITRO_MAX}`, full: c.nitro >= NITRO_MAX, cost: NITRO_COST, buy: () => { c.nitro = Math.min(NITRO_MAX, c.nitro + 1); } });
     const colW = (w - 30) / 2, g = this.add.graphics();
     rows.forEach((r, i) => {
       const cx = x + 10 + (i % 2) * (colW + 10), cy = y + 100 + Math.floor(i / 2) * 84;
@@ -372,7 +371,7 @@ class ResultsScene extends Phaser.Scene {
       c.money += pr.prize + res.cash + res.bounty;
       c.points += pr.points;
       res.unlocked = null;
-      c.hp = Math.min(maxHp(c), res.hp); c.mines = res.mines; c.nitro = res.nitro; if (c.bazooka) c.rockets = res.rockets;
+      c.hp = Math.min(maxHp(c), res.hp); c.mines = res.mines; c.nitro = 0;   // nitro only comes from track pickups, it is not kept between races if (c.bazooka) c.rockets = res.rockets;
       c.races++; c.kills += pr.kills;
       if (pr.place === 1 && !res.dead && !res.forfeit) c.wins++;
       res.rows.forEach(r => { if (!r.isPlayer) { const d = c.drivers.find(x => x.id === r.id); if (d) d.points += r.points; } });

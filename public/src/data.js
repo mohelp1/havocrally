@@ -187,7 +187,7 @@ const RACE_TRACKS = TRACKS.map((_, i) => i).filter(i => i !== BOSS_TRACK);
 function newCareer() {
   const c = {
     v: 1, money: 700, points: 0, raceNo: 1, car: 0, up: { engine: 0, tires: 0, plating: 0 },
-    mg: 0, mines: 3, nitro: 2, flame: false, bazooka: false, rockets: 0, hp: 0, races: 0, wins: 0, kills: 0, champion: false, tipSeen: false,
+    mg: 0, mines: 3, nitro: 0, flame: false, bazooka: false, rockets: 0, hp: 0, races: 0, wins: 0, kills: 0, champion: false, tipSeen: false,
     drivers: DRIVERS.map(d => ({ id: d.id, points: d.pts, tier: d.tier })), offers: null
   };
   c.hp = maxHp(c);

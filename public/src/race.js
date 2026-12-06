@@ -164,12 +164,12 @@ class RaceScene extends Phaser.Scene {
       const stats = carStats(tier, { engine: lvl, tires: lvl, plating: lvl }, lvl, (T.mult + (sk - 0.6) * 0.05) * (this.demo ? 1 : PHONE_EASY.aiPace));
       if (def.vis !== undefined) stats.shape = def.vis;
       const heavy = (d >= 2 && !this.demo && KITS[id]) ? KITS[id].heavy : null;
-      return { id, kit: id, name: def.name, color: def.color, stats, skill: sk, aggr: 0.3 + sk * 0.6, hp: stats.hp, ammo: 90 + Math.round(sk * 80), mines: sk > 0.6 ? 2 : 1, nitro: 1 + Math.round(sk * 2), invuln: this.demo,
+      return { id, kit: id, name: def.name, color: def.color, stats, skill: sk, aggr: 0.3 + sk * 0.6, hp: stats.hp, ammo: 90 + Math.round(sk * 80), mines: 2 + Math.floor(Math.min(d, 6) / 2) + (sk > 0.6 ? 1 : 0), nitro: 1 + Math.round(sk * 2), invuln: this.demo,
         flame: heavy === 'flame' || heavy === 'both', bazooka: heavy === 'rocket' || heavy === 'both', rockets: 2 + Math.floor(Math.min(d, 6) / 2) };
     });
     if (!this.demo) {
       const stats = carStats(c.car, c.up, c.mg);
-      entries.push({ id: 'player', name: t('you'), color: PLAYER_COLOR, stats, isPlayer: true, hp: c.hp, ammo: AMMO_BASE, mines: c.mines, nitro: c.nitro, flame: !!c.flame, bazooka: !!c.bazooka, rockets: c.rockets || 0 });
+      entries.push({ id: 'player', name: t('you'), color: PLAYER_COLOR, stats, isPlayer: true, hp: c.hp, ammo: AMMO_BASE, mines: c.mines, nitro: 0, flame: !!c.flame, bazooka: !!c.bazooka, rockets: c.rockets || 0 });
     }
     entries.forEach((e, i) => this.cars.push(new Car(this, e, slots[i])));
     this.player = this.cars.find(x => x.isPlayer) || null;
@@ -490,14 +490,22 @@ class RaceScene extends Phaser.Scene {
       if (car.flameFuel > 0 && dist < FLAME_RANGE - 10 && cosA > 0.86) { ctl.fire = true; ctl.weapon = 'flame'; }
       else if (car.rockets > 0 && car.rocketCd <= 0 && dist > 170 && dist < 520 && cosA > 0.992 && Math.random() < dt * (1 + car.skill * 2)) { ctl.fire = true; ctl.weapon = 'rocket'; }
     }
+    // mines: every rival drops all of its mines, spread over the whole race (each one is "due" at its share of
+    // the distance, all by ~90 %); with a car right behind it may drop the next one a bit early
     car.mineCd -= dt;
-    if (car.mines > 0 && car.mineCd <= 0 && this.raceT > 12) {
+    if (car.mines0 === undefined) car.mines0 = car.mines;
+    if (car.mines > 0 && car.mineCd <= 0 && this.raceT > 12 && car.total > tr.len * 0.15) {   // not into the packed start grid
+      const n = car.mines0, used = n - car.mines;
+      const frac = clamp(Math.max(0, car.total) / (this.offer.laps * tr.len * 0.9), 0, 1);
+      const due = Math.min(n, Math.floor(n * frac + 0.5));
+      let chaser = false;
       for (const o of this.cars) {
         if (o === car || o.dead || o.finished) continue;
         const rx = o.x - car.x, ry = o.y - car.y, ah = rx * ca + ry * sa, lt = -rx * sa + ry * ca;
-        if (ah < -40 && ah > -200 && Math.abs(lt) < 40 && Math.random() < car.aggr * 0.3) { ctl.mine = true; car.mineCd = rnd(6, 11); break; }
+        if (ah < -40 && ah > -220 && Math.abs(lt) < 45) { chaser = true; break; }
       }
-      if (!ctl.mine) car.mineCd = 0.4;
+      if (used < due || (chaser && used < due + 1 && Math.random() < 0.3 + car.aggr * 0.4)) { ctl.mine = true; car.mineCd = rnd(3, 5); }
+      else car.mineCd = 0.4;
     }
     if (car.nitro > 0 && car.nitroT <= 0 && turn < 0.18 && sp > st.speed * 0.55 && Math.random() < dt * (0.12 + car.skill * 0.35)) ctl.nitro = true;
     return ctl;
@@ -769,7 +777,7 @@ class RaceScene extends Phaser.Scene {
       const i = Math.floor(rnd(0.08, 0.95) * tr.N), lat = rnd(-HW + 22, HW - 22);
       const x = tr.P[i].x - tr.TY[i] * lat, y = tr.P[i].y + tr.TX[i] * lat;
       if (this.pickups.some(p => Math.hypot(p.x - x, p.y - y) < 300)) continue;
-      const r = Math.random(), type = r < 0.38 ? 'cash' : r < 0.62 ? 'ammo' : r < 0.84 ? 'fix' : 'nitro';
+      const r = Math.random(), type = r < 0.34 ? 'cash' : r < 0.56 ? 'ammo' : r < 0.76 ? 'fix' : 'nitro';   // nitro only from pickups
       const spr = this.add.image(x, y - 14 * VIEW_K, 'pk_' + type).setDepth(9 + y * 1e-4).setScale(initial ? 0.8 : 0.01);
       const shd = this.add.image(x + 6, y + 4, 'soft').setTint(0x000000).setAlpha(0.35).setScale(0.55).setDepth(3);
       if (!initial) this.tweens.add({ targets: spr, scale: 0.8, duration: 400, ease: 'Back.Out' });
