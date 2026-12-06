@@ -98,7 +98,7 @@ const upCost = (carIdx, key, lvl) => Math.round(UP_BASE[key] * UP_CAR_MULT[carId
 const MG_COST = [300, 550, 900, 1400, 2100, 3000, 4200, 5800, 7800, 10500];
 const MINE_PACK = 150, MINE_MAX = 9, NITRO_COST = 120, NITRO_MAX = 6;
 const FLAME_COST = 2500, BAZOOKA_COST = 6500, ROCKET_PACK = 300, ROCKET_MAX = 8;
-const REPAIR_PER_HP = 3;
+const REPAIR_PER_HP = 6;                  // repair price per missing HP (was 3)
 
 function carStats(carIdx, up, mgLvl, mult = 1) {
   const c = CARS[carIdx];
