@@ -249,12 +249,6 @@ class RaceScene extends Phaser.Scene {
     }
     if (k.left.isDown || k.a.isDown || tc.left) steer -= 1;
     if (k.right.isDown || k.d.isDown || tc.right) steer += 1;
-    if (tc.active) {                        // phones: one left/right wheel; the steering follows it smoothly, not instantly
-      const dt = this.dtNow || 1 / 60, target = tc.stick ? tc.stickX : 0, cur = car.tSteer || 0;
-      const rate = (Math.abs(target) > Math.abs(cur) ? 2.2 : 6) * dt;    // turning in eases in, letting go settles quickly
-      car.tSteer = cur + clamp(target - cur, -rate, rate);
-      if (tc.stick || Math.abs(car.tSteer) > 0.001) steer = car.tSteer;
-    }
     const mineNow = k.mine.isDown || k.mine2.isDown || tc.mine, nitroNow = k.nitro.isDown || k.nitro2.isDown || tc.nitro;
     // weapon switching: Q (or the touch button) cycles, 1/2/3 pick directly
     const wpnNow = k.wpn.isDown || tc.wpn;
@@ -964,14 +958,14 @@ class HudScene extends Phaser.Scene {
     const coarse = (() => { try { return navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
     this.touchOn = coarse || !!G.touch;
     this.tbtn = [
+      { k: 'left', x: 100, y: this.H - 105, r: 74, label: '◀' },
+      { k: 'right', x: 268, y: this.H - 105, r: 74, label: '▶' },
       { k: 'fire', x: this.W - 105, y: this.H - 115, r: 78, label: '●', sub: 'GUN', has: p => p.ammo > 0 },
       { k: 'flame', x: this.W - 268, y: this.H - 82, r: 58, label: '🔥', sub: 'FLAME', has: p => p.flameFuel > 0 },
       { k: 'rocket', x: this.W - 112, y: this.H - 272, r: 56, label: '➤', sub: 'ROCKET', has: p => p.rockets > 0 },
       { k: 'mine', x: this.W - 262, y: this.H - 232, r: 52, label: '✸', sub: 'MINE', has: p => p.mines > 0 },
       { k: 'nitro', x: this.W - 400, y: this.H - 82, r: 52, label: '⚡', sub: 'NITRO', has: p => p.nitro > 0 && p.nitroT <= 0 }
     ];   // buttons are only shown when the player actually has that weapon / item
-    // steering wheel (left thumb): left/right only, works like the arrows but smooth; the whole lower left area reacts
-    this.stick = { r: 115, x: 152, y: this.H - 136, kx: 0, id: null };
     this.touchG = this.add.graphics();
     this.touchTxt = this.tbtn.map(b => [
       this.add.text(b.x, b.y - (b.sub ? 6 : 0), b.label, { fontFamily: FONT_B, fontSize: Math.round(b.r * 0.6) + 'px', color: '#ffffff', resolution: 2 }).setOrigin(0.5).setAlpha(0.85),
@@ -985,39 +979,11 @@ class HudScene extends Phaser.Scene {
     const g = this.touchG; g.clear();
     const avail = b => !b.has || (pl && !pl.dead && !pl.finished && b.has(pl));
     this.tbtn.forEach((b, i) => this.touchTxt[i].forEach(o => o && o.setVisible(on && avail(b))));
-    const state = {}, st = this.stick, cam = this.cameras.main;
-    // the wheel keeps the pointer that started it; a new touch in the lower left grabs it
-    let sp = on && st.id !== null ? this.input.manager.pointers.find(p => p.id === st.id && p.isDown) : null;
-    if (!sp && on) for (const p of this.input.manager.pointers) {
-      if (!p.isDown) continue;
-      const d = cam.getWorldPoint(p.downX, p.downY);
-      if (d.x < this.W * 0.42 && d.y > this.H * 0.3) { sp = p; st.id = p.id; break; }
-    }
-    tc.stick = false;
-    if (sp) {
-      const dx = cam.getWorldPoint(sp.x, sp.y).x - st.x;
-      st.kx = clamp(dx, -st.r, st.r);
-      tc.stick = true;
-      // gentle around the middle (bigger dead zone + curve), full lock only at the rim
-      const dz = st.r * 0.22, t = clamp((Math.abs(dx) - dz) / (st.r - dz), 0, 1);
-      tc.stickX = Math.sign(dx) * Math.pow(t, 2);
-    } else { st.id = null; st.kx = 0; }
+    const state = {};
     if (on) for (const p of this.input.manager.pointers) {
-      if (!p.isDown || p === sp) continue;
-      const wp = cam.getWorldPoint(p.x, p.y);
+      if (!p.isDown) continue;
+      const wp = this.cameras.main.getWorldPoint(p.x, p.y);
       for (const b of this.tbtn) if (avail(b) && Math.hypot(wp.x - b.x, wp.y - b.y) < b.r * 1.25) state[b.k] = true;
-    }
-    if (on && pl && !pl.dead && !pl.finished) {
-      const turning = tc.stick && tc.stickX !== 0;
-      g.fillStyle(0x000000, sp ? 0.38 : 0.28).fillCircle(st.x, st.y, st.r);
-      g.lineStyle(3, 0xffffff, 0.5).strokeCircle(st.x, st.y, st.r);
-      g.fillStyle(0xffffff, 0.18).fillRoundedRect(st.x - st.r + 18, st.y - 7, (st.r - 18) * 2, 14, 7);   // left/right groove
-      for (const s of [-1, 1]) {             // arrows on both sides, lit while turning that way
-        const lit = turning && Math.sign(tc.stickX) === s, q = st.r / 92, cx = st.x + s * (st.r - 26 * q);
-        g.fillStyle(lit ? 0xffe14a : 0xffffff, lit ? 0.95 : 0.55).fillTriangle(cx + s * 14 * q, st.y, cx - s * 8 * q, st.y - 16 * q, cx - s * 8 * q, st.y + 16 * q);
-      }
-      g.fillStyle(turning ? 0xffe14a : 0xffffff, turning ? 0.75 : 0.45).fillCircle(st.x + st.kx, st.y, st.r * 0.4);
-      g.lineStyle(3, 0x000000, 0.35).strokeCircle(st.x + st.kx, st.y, st.r * 0.4);
     }
     for (const b of this.tbtn) {
       tc[b.k] = !!state[b.k];
