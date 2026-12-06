@@ -138,17 +138,24 @@ class TitleScene extends Phaser.Scene {
     const has = !!G.career;
     const go = () => { Sound.init(); this.scene.stop('race'); this.scene.start('garage'); };
     makeButton(this, 260, 410, 360, 80, has ? t('cont') : t('play'), () => { if (!G.career) G.career = newCareer(); go(); }, { color: 0x5f8a2a, size: 34 });
-    if (has) {
-      let armed = false;
-      const nb = makeButton(this, 260, 505, 360, 56, t('newCareer'), () => {
-        if (!armed) { armed = true; nb.setLabel(t('sure')); this.time.delayedCall(2500, () => { armed = false; if (nb.active) nb.setLabel(t('newCareer')); }); return; }
-        Save.clear(); G.career = newCareer(); go();
-      }, { color: 0x8a2a2a, size: 22 });
-    }
+    if (has) makeButton(this, 260, 505, 360, 56, t('newCareer'), () => this.confirmNew(go), { color: 0x8a2a2a, size: 22 });
     makeSoundButton(this, 260, has ? 580 : 500);
     if (G.career && G.career.champion) this.add.text(80, 345, '★ CHAMPION ★', { fontFamily: FONT, fontSize: '22px', color: '#ffe14a', resolution: 2 });
     this.add.text(GW / 2, GH - 29, t('controls'), { fontFamily: FONT_B, fontSize: '16px', fontStyle: 'bold', color: '#e0e0e0', resolution: 2 }).setOrigin(0.5);
     this.input.keyboard.once('keydown-ENTER', () => { if (!G.career) G.career = newCareer(); go(); });
+  }
+  // a real yes/no dialog (the old "tap again within 2.5 s" was easy to miss on phones)
+  confirmNew(go) {
+    const cx = GW / 2, cy = GH / 2;
+    const layer = this.add.container(0, 0).setDepth(900);
+    layer.add(this.add.rectangle(cx, cy, GW, GH, 0x000000, 0.72).setInteractive());
+    layer.add(rustPlate(this, cx - 330, cy - 190, 660, 380, { spikes: true, spikesBottom: true, dim: 0.5 }).img);
+    layer.add(this.add.text(cx, cy - 110, t('newCareer') + '?', { fontFamily: FONT, fontSize: '40px', color: '#ffb52a', stroke: '#000', strokeThickness: 5, resolution: 2 }).setOrigin(0.5));
+    layer.add(this.add.text(cx, cy - 30, t('newCareerWarn'), { fontFamily: FONT_B, fontSize: '26px', fontStyle: 'bold', color: '#ffffff', align: 'center', resolution: 2, wordWrap: { width: 560 } }).setOrigin(0.5));
+    layer.add(makeButton(this, cx - 140, cy + 100, 240, 76, t('yesDelete'), () => {
+      Save.clear(); G.career = newCareer(); Save.store(G.career); go();
+    }, { color: 0x8a2a2a, size: 28 }));
+    layer.add(makeButton(this, cx + 140, cy + 100, 240, 76, t('cancel'), () => layer.destroy(), { color: 0x5f8a2a, size: 28 }));
   }
   update(time, delta) { menuTick(this, delta); }
 }
@@ -450,7 +457,7 @@ class VictoryScene extends Phaser.Scene {
     this.add.text(UW / 2, 310, t('stats', c.races, c.wins, c.kills), { fontFamily: FONT_B, fontSize: '20px', color: '#b0b0bc', resolution: 2 }).setOrigin(0.5);
     addCarImage(this, UW / 2, 460, CARS[c.car].shape, PLAYER_COLOR, 2.2, 0.5);
     makeButton(this, UW / 2 - 170, 600, 300, 64, t('cont'), () => this.scene.start('garage'), { color: 0x5f8a2a });
-    makeButton(this, UW / 2 + 170, 600, 300, 64, t('newCareer'), () => { Save.clear(); G.career = newCareer(); this.scene.start('garage'); }, { color: 0x8a2a2a, size: 22 });
+    makeButton(this, UW / 2 + 170, 600, 300, 64, t('newCareer'), () => { Save.clear(); G.career = newCareer(); Save.store(G.career); this.scene.start('garage'); }, { color: 0x8a2a2a, size: 22 });
     this.time.addEvent({ delay: 60, loop: true, callback: () => {
       const im = this.add.image(rnd(-MX, UW + MX), -10, 'px').setTint(pick([0xffe14a, 0xff4a3a, 0x4ab8ff, 0x7dff6a, 0xff8ae8])).setScale(rnd(1.5, 3));
       this.tweens.add({ targets: im, y: GH + 20, x: im.x + rnd(-120, 120), angle: rnd(-360, 360), duration: rnd(2000, 3500), onComplete: () => im.destroy() });

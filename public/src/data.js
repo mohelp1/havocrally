@@ -21,6 +21,8 @@ const MX = (GW - UW) / 2;                    // menus scroll by -MX to stay cent
 const MOBILE_UI = (() => { try { return window.matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 520; } catch (e) { return false; } })();
 // phones render at a lower internal resolution (fill-rate is the bottleneck on budget GPUs); cameras zoom by RS
 const RS = MOBILE_UI ? 0.7 : 1;
+// phones get an easier game (touch steering is harder than a keyboard): slower rivals, less damage taken, worse rival aim
+const PHONE_EASY = MOBILE_UI ? { aiPace: 0.95, dmgTaken: 0.7, aiSpread: 1.5 } : { aiPace: 1, dmgTaken: 1, aiSpread: 1 };
 const FONT = '"Arial Black", "Segoe UI Black", Impact, sans-serif';
 const FONT_B = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
@@ -35,7 +37,8 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 // ---------------- texty (EN) ----------------
 const STR = {
     subtitle: 'Gasoline. Guns. Glory.',
-    play: 'PLAY', cont: 'CONTINUE', newCareer: 'NEW CAREER', sure: 'REALLY DELETE?',
+    play: 'PLAY', cont: 'CONTINUE', newCareer: 'NEW CAREER', sure: 'REALLY DELETE?', yesDelete: 'YES, RESTART', cancel: 'CANCEL',
+    newCareerWarn: 'All your money, cars, upgrades and points will be lost.',
     controls: 'Arrows / WASD – drive   ·   Space – fire   ·   Q – switch weapon   ·   F – flame   ·   R – rocket   ·   X – mine   ·   Shift – nitro   ·   Esc – pause',
     controlsTouch: 'Touch: ◀ ▶ steer, throttle is automatic, weapon buttons fire directly',
     garage: 'SCRAP GARAGE', points: 'Points', raceNo: 'Race #{0}',

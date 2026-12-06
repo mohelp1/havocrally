@@ -161,7 +161,7 @@ class RaceScene extends Phaser.Scene {
       const d = this.offer.diff, T = TIER_AI[this.demo ? 2 : d], sk = def.skill; void dd;
       const tier = id === 'baron' ? 3 : T.car;
       const lvl = clamp(T.lvl + Math.round((sk - 0.6) * 3), 0, UP_MAX);
-      const stats = carStats(tier, { engine: lvl, tires: lvl, plating: lvl }, lvl, T.mult + (sk - 0.6) * 0.05);
+      const stats = carStats(tier, { engine: lvl, tires: lvl, plating: lvl }, lvl, (T.mult + (sk - 0.6) * 0.05) * (this.demo ? 1 : PHONE_EASY.aiPace));
       if (def.vis !== undefined) stats.shape = def.vis;
       const heavy = (d >= 2 && !this.demo && KITS[id]) ? KITS[id].heavy : null;
       return { id, kit: id, name: def.name, color: def.color, stats, skill: sk, aggr: 0.3 + sk * 0.6, hp: stats.hp, ammo: 90 + Math.round(sk * 80), mines: sk > 0.6 ? 2 : 1, nitro: 1 + Math.round(sk * 2), invuln: this.demo,
@@ -523,7 +523,7 @@ class RaceScene extends Phaser.Scene {
     if (ctl.fire && wpn === 'rocket' && car.rockets > 0 && car.rocketCd <= 0) this.fireRocket(car, ca, sa);
     if (ctl.fire && wpn === 'mg' && car.ammo > 0 && car.fireCd <= 0) {
       car.fireCd = FIRE_GAP; car.ammo--;
-      const spread = car.isPlayer ? 0.035 : 0.035 + (1 - car.skill) * 0.07;
+      const spread = car.isPlayer ? 0.035 : (0.035 + (1 - car.skill) * 0.07) * PHONE_EASY.aiSpread;
       const a = car.a + rnd(-spread, spread), gx = car.x + ca * (car.gunX + 1), gy = car.y + sa * (car.gunX + 1);
       const hz = car.gunZ * VIEW_K, my = gy - hz;
       this.bullets.push({ x: gx, y: gy, px: gx, py: gy, vx: Math.cos(a) * BULLET_SPEED + car.vx, vy: Math.sin(a) * BULLET_SPEED + car.vy, life: BULLET_LIFE, owner: car, dmg: car.st.mgDmg, hz, tr: car.shots % 2 === 0 });
@@ -699,6 +699,7 @@ class RaceScene extends Phaser.Scene {
 
   damage(car, amount, src) {
     if (car.dead || car.finished || amount <= 0) return;
+    if (car.isPlayer && src && src !== car && !src.isPlayer) amount *= PHONE_EASY.dmgTaken;   // phones: rivals hurt less
     car.hp -= amount;
     if (src && src !== car) { car.lastHit = src; car.lastHitT = this.raceT; }
     if (car.isPlayer && amount > 0.5) this.events.emit('hurt', amount);
