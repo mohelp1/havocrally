@@ -251,7 +251,7 @@ class RaceScene extends Phaser.Scene {
     if (k.right.isDown || k.d.isDown || tc.right) steer += 1;
     if (tc.active) {                        // phones: one left/right wheel; the steering follows it smoothly, not instantly
       const dt = this.dtNow || 1 / 60, target = tc.stick ? tc.stickX : 0, cur = car.tSteer || 0;
-      const rate = (Math.abs(target) > Math.abs(cur) ? 3 : 7) * dt;    // turning in eases in, letting go settles quickly
+      const rate = (Math.abs(target) > Math.abs(cur) ? 2.2 : 6) * dt;    // turning in eases in, letting go settles quickly
       car.tSteer = cur + clamp(target - cur, -rate, rate);
       if (tc.stick || Math.abs(car.tSteer) > 0.001) steer = car.tSteer;
     }
@@ -998,8 +998,8 @@ class HudScene extends Phaser.Scene {
       st.kx = clamp(dx, -st.r, st.r);
       tc.stick = true;
       // gentle around the middle (bigger dead zone + curve), full lock only at the rim
-      const dz = st.r * 0.18, t = clamp((Math.abs(dx) - dz) / (st.r - dz), 0, 1);
-      tc.stickX = Math.sign(dx) * Math.pow(t, 1.7);
+      const dz = st.r * 0.22, t = clamp((Math.abs(dx) - dz) / (st.r - dz), 0, 1);
+      tc.stickX = Math.sign(dx) * Math.pow(t, 2);
     } else { st.id = null; st.kx = 0; }
     if (on) for (const p of this.input.manager.pointers) {
       if (!p.isDown || p === sp) continue;
