@@ -919,6 +919,7 @@ function carBodyPath(shape) {
   return p;
 }
 function carShadowTexture(scene, shape) {
+  if (VEHICLE === 'bike') return bikeShadowTexture(scene, shape);
   const key = 'carsh' + shape;
   if (scene.textures.exists(key)) return key;
   const cv = makeCanvas(128, 64), g = cv.getContext('2d');
@@ -933,7 +934,7 @@ function carShadowTexture(scene, shape) {
 
 // ---------------- 3D cars: small polygon models pre-rendered at CAR_FRAMES headings ----------------
 const LOW_MEM = (() => { try { return (navigator.deviceMemory && navigator.deviceMemory < 4) || window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
-const CAR_FRAMES = 48, CAR_RES3 = LOW_MEM ? 2 : 3.2, CAR_RAD = 32, CAR_HMAX = 22;
+const CAR_FRAMES = 48, CAR_RES3 = LOW_MEM ? 2 : 3.2, CAR_RAD = VEHICLE === 'bike' ? 36 : 32, CAR_HMAX = VEHICLE === 'bike' ? 26 : 22;
 const CAR_FW = Math.ceil(CAR_RAD * 2 * CAR_RES3), CAR_FH = Math.ceil((CAR_RAD * 2 + CAR_HMAX) * CAR_RES3);
 const CAR_OY = (CAR_RAD + CAR_HMAX) / (CAR_RAD * 2 + CAR_HMAX);
 const TAU = Math.PI * 2;
@@ -994,6 +995,7 @@ const CAR3 = [
 ];
 
 function carModel(shape, color, kitId) {
+  if (VEHICLE === 'bike') return bikeModel(shape, color, kitId);
   const S = CAR3[shape], K = (typeof KITS !== 'undefined' && KITS[kitId]) || {}, rng = mulberry(color * 7 + shape * 131 + (kitId ? kitId.length * 977 : 0));
   // weathered paint: pull the driver color toward rusty brown
   const raw = hexRGB(color), RUST = [112, 72, 44];
@@ -1341,6 +1343,338 @@ function carModel(shape, color, kitId) {
       mesh([0, 1, 2, 3].map(i => [A, b[i], b[(i + 1) % 4]]), CHROME, { gloss: true });
     }
   }
+  return P;
+}
+
+// ---------------- 3D motorcycles (VEHICLE === 'bike'): same renderer, slim models with riders ----------------
+// x forward, y sideways, z up. wf/rf, wr/rr = front/rear wheel x and radius, tw = tire half width,
+// head = steering head [x, z], tank = [x0, x1, z0, z1], seat = [x0, x1, z], bars = [x, z, half width],
+// hip/rise/lean = rider pose, gunZ = machine-gun height (muzzle at head x + 7), side = sidecar (+1 right / -1 left)
+const BIKE_SC = 1.15;      // bikes are slim, so they are drawn a bit larger than the car models
+const SHOW_SC = VEHICLE === 'bike' ? 1.3 : 1;   // extra size of the showcase vehicle in garage / dealer / victory screens
+const BIKE3 = [
+  { // 0 Rustbug – dirt bike: tall, knobby tires, high front fender, upswept pipe
+    wf: 15, rf: 6.4, wr: -14, rr: 6.4, tw: 1.6, head: [9.5, 14.5], tank: [0, 9, 10, 13.2], seat: [-12, 1, 11.5], bars: [8.5, 16.2, 7.2],
+    hip: -4, rise: 5.6, lean: 3, gunZ: 15.4, style: 'dirt' },
+  { // 1 Scorcher – cafe racer: low clip-ons, round cowl, humped seat
+    wf: 16, rf: 5.6, wr: -14, rr: 5.8, tw: 1.7, head: [10.5, 12.5], tank: [-1, 9.5, 8.5, 12.4], seat: [-12, -1, 10.5], bars: [9.5, 12.8, 6],
+    hip: -5.5, rise: 5, lean: 5, gunZ: 14.2, style: 'cafe' },
+  { // 2 Razorback – superbike: full fairing, screen, high tail
+    wf: 17, rf: 5.6, wr: -14, rr: 5.8, tw: 1.9, head: [11, 12.5], tank: [-1, 8, 9, 12.6], seat: [-11, -1.5, 10.8], bars: [9.5, 12.2, 5.6],
+    hip: -5, rise: 4.6, lean: 5.5, gunZ: 14.6, style: 'super' },
+  { // 3 Juggernaut – armored war bike with a sidecar
+    wf: 17, rf: 6.4, wr: -15, rr: 6.8, tw: 2.3, head: [10.5, 14.5], tank: [-1, 9, 9.5, 13.8], seat: [-11, 0, 11], bars: [9, 15.8, 7.5],
+    hip: -4.5, rise: 5.6, lean: 3, gunZ: 15.6, style: 'war', side: 1 },
+  { // 4 chopper: long raked fork, ape hangers, sissy bar
+    wf: 22, rf: 5.2, wr: -14, rr: 6.6, tw: 1.7, head: [10, 13], tank: [0, 9, 9, 12.4], seat: [-12, -1, 9.6], bars: [8, 19, 7],
+    hip: -6, rise: 6, lean: 0.5, gunZ: 14.2, style: 'chop' },
+  { // 5 trike: one front wheel, two rear wheels, engine box at the back
+    wf: 17, rf: 5.8, wr: -13, rr: 6.2, tw: 2, head: [10.5, 14], tank: [0, 9, 9.5, 13], seat: [-8, 1, 11], bars: [9, 16, 7.5],
+    hip: -3.5, rise: 5.6, lean: 2.5, gunZ: 15.2, style: 'trike' },
+  { // 6 scrap bike with a junk sidecar
+    wf: 16, rf: 6, wr: -14, rr: 6.2, tw: 1.8, head: [10, 14], tank: [0, 9, 9.5, 13], seat: [-11, 0.5, 11], bars: [9, 16, 7],
+    hip: -4, rise: 5.6, lean: 2.5, gunZ: 15.2, style: 'scrap', side: -1 },
+  { // 7 rat bobber: fat tires, spiked fenders, upswept twin pipes
+    wf: 16, rf: 6, wr: -13.5, rr: 6.4, tw: 2.4, head: [10, 13.5], tank: [-0.5, 8.5, 9, 12.8], seat: [-9, -1, 10.6], bars: [9, 16.5, 6.5],
+    hip: -4.5, rise: 5.6, lean: 2, gunZ: 14.8, style: 'bobber' }
+];
+
+// machine-gun muzzle (x forward, z height) of a vehicle shape, used by the race for bullets / flames / rockets
+function vehGun(shape) {
+  if (VEHICLE === 'bike') { const S = BIKE3[shape]; return { x: (S.head[0] + 7) * BIKE_SC, z: S.gunZ * BIKE_SC }; }
+  const S3 = CAR3[shape];
+  return { x: S3.gunRoof ? S3.gunRoof[1] : S3.roofGun ? S3.cabTop[1][0] + 9 : S3.gun[1], z: S3.roofGun ? S3.cz + 1.8 : S3.bz1 + 1.6 };
+}
+
+// soft ground shadow of a bike (+ sidecar / trike axle)
+function bikeShadowTexture(scene, shape) {
+  const key = 'bikesh' + shape;
+  if (scene.textures.exists(key)) return key;
+  const S = BIKE3[shape], cv = makeCanvas(128, 64), g = cv.getContext('2d');
+  g.translate(64, 32); g.scale(CAR_RES * BIKE_SC, CAR_RES * BIKE_SC);
+  try { g.filter = 'blur(1.5px)'; } catch (e) { /* ignore */ }
+  g.fillStyle = '#000';
+  g.fillRect(S.wr - S.rr, -3, S.wf + S.rf - (S.wr - S.rr), 6);
+  g.fillRect(S.bars[0] - 1, -S.bars[2], 2, S.bars[2] * 2);
+  if (S.style === 'trike') g.fillRect(S.wr - S.rr, -9, S.rr * 2, 18);
+  if (S.side) g.fillRect(-10, S.side > 0 ? 6 : -17, 21, 11);
+  scene.textures.addCanvas(key, cv);
+  return key;
+}
+
+function bikeModel(shape, color, kitId) {
+  const S = BIKE3[shape], K = (typeof KITS !== 'undefined' && KITS[kitId]) || {}, rng = mulberry(color * 7 + shape * 131 + (kitId ? kitId.length * 977 : 0));
+  const raw = hexRGB(color), RUST = [112, 72, 44], rmix = K.rust === undefined ? 0.3 : K.rust;
+  const c = raw.map((v, i) => (v * (1 - rmix) + RUST[i] * rmix) * (0.94 - rmix * 0.18));
+  const base = shade(c, 0), dark = shade(c, -0.45), light = shade(c, 0.18);
+  const TIRE = '#1c1b1a', HUB = '#8a8a82', GUN = '#2c2c2a', HEAD = '#ffe9a8', TAIL = '#ff2a10', STEEL = '#77746c', RUSTC = '#7a3e1e',
+    CHROME = '#b9b6ad', BLACK = '#161412', LEATHER = '#3b2a1e', PANTS = '#2e2a24', GLASS = '#3a4e60', FRAME = '#2a2826';
+  const P = [];
+  const add = (pts, z0, z1, side, top, o = {}) => P.push({ pts, top: o.top || pts, z0, z1, side, topc: top || side, em: !!o.em, gloss: !!o.gloss, cat: o.cat === undefined ? 2 : o.cat });
+  const mesh = (faces, col, o = {}) => P.push({ mesh: faces, side: col, topc: col, em: !!o.em, gloss: !!o.gloss, cat: o.cat === undefined ? 2 : o.cat, hint: o.hint });
+  const box = (x0, x1, y0, y1, z0, z1, side, top, o) => add(rectXY(x0, x1, Math.min(y0, y1), Math.max(y0, y1)), z0, z1, side, top, o);
+  const spike = (x, y, z, len, r, dir, col = CHROME) => {
+    if (!dir) {
+      const A = [x, y, z + len], b = [[x - r, y - r, z], [x + r, y - r, z], [x + r, y + r, z], [x - r, y + r, z]];
+      return mesh([0, 1, 2, 3].map(i => [A, b[i], b[(i + 1) % 4]]), col, { gloss: true });
+    }
+    const A = [x + dir * len, y, z], b = [[x, y - r, z - r], [x, y + r, z - r], [x, y + r, z + r], [x, y - r, z + r]];
+    return mesh([0, 1, 2, 3].map(i => [A, b[i], b[(i + 1) % 4]]), col, { gloss: true });
+  };
+  const sideSpike = (x, y, z, len, r, s) => {      // pointing sideways (s = +1 / -1)
+    const A = [x, y + s * len, z], b = [[x - r, y, z - r], [x + r, y, z - r], [x + r, y, z + r], [x - r, y, z + r]];
+    mesh([0, 1, 2, 3].map(i => [A, b[i], b[(i + 1) % 4]]), CHROME, { gloss: true });
+  };
+  // square beam between two 3D points (fork legs, frame tubes, pipes, limbs)
+  const beam = (p0, p1, w, h, col, o = {}) => {
+    const d = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], L = Math.hypot(d[0], d[1], d[2]) || 1, dn = d.map(v => v / L);
+    let u = [-dn[1], dn[0], 0], ul = Math.hypot(u[0], u[1]);
+    if (ul < 0.15) { u = [0, 1, 0]; ul = 1; }
+    u = u.map(v => v / ul);
+    const v = [dn[1] * u[2] - dn[2] * u[1], dn[2] * u[0] - dn[0] * u[2], dn[0] * u[1] - dn[1] * u[0]];
+    const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    const at = (p, a, b) => [0, 1, 2].map(k => p[k] + u[k] * a * w / 2 + v[k] * b * h / 2);
+    const A = q.map(([a, b]) => at(p0, a, b)), B = q.map(([a, b]) => at(p1, a, b));
+    const faces = [A.slice().reverse(), B];
+    for (let i = 0; i < 4; i++) faces.push([A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]]);
+    mesh(faces, col, o);
+  };
+  // vertical disc facing +/-y (hub caps, side covers, roundels)
+  const disc = (x, y, z, r, s, col, n = 10, o = {}) => mesh([Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * TAU) * r, y, z + Math.sin(k / n * TAU) * r])], col, { hint: [0, s, 0], ...o });
+  // narrow wheel (cylinder along y) with sidewalls, rim, spokes; knobby = tread blocks
+  const wheel = (cx, r, tw, yc = 0, knobby = false) => {
+    const n = 14, ring = (k, rr) => [cx + Math.cos(k / n * TAU) * rr, r + Math.sin(k / n * TAU) * rr];
+    const faces = [];
+    for (let k = 0; k < n; k++) { const [x0, z0] = ring(k, r), [x1, z1] = ring(k + 1, r); faces.push([[x0, yc - tw, z0], [x1, yc - tw, z1], [x1, yc + tw, z1], [x0, yc + tw, z0]]); }
+    mesh(faces, TIRE, { cat: 0 });
+    if (knobby) for (let k = 0; k < n; k += 1) { const [x0, z0] = ring(k + 0.2, r + 0.45), [x1, z1] = ring(k + 0.6, r + 0.45); mesh([[[x0, yc - tw * 0.8, z0], [x1, yc - tw * 0.8, z1], [x1, yc + tw * 0.8, z1], [x0, yc + tw * 0.8, z0]]], '#0e0e0d', { cat: 0, hint: [x0 + x1 - 2 * cx, 0, z0 + z1 - 2 * r] }); }
+    for (const s of [-1, 1]) {
+      const y = yc + s * (tw + 0.05);
+      disc(cx, y, r, r * 0.96, s, '#262422', n, { cat: 0 });
+      disc(cx, y + s * 0.1, r, r * 0.66, s, HUB, n, { cat: 0, gloss: true });
+      for (let k = 0; k < 6; k++) {
+        const a = k / 6 * TAU + 0.2, x1 = cx + Math.cos(a) * r * 0.62, z1 = r + Math.sin(a) * r * 0.62, w = r * 0.06, px = -Math.sin(a) * w, pz = Math.cos(a) * w, y3 = y + s * 0.2;
+        mesh([[[cx + px, y3, r + pz], [x1 + px, y3, z1 + pz], [x1 - px, y3, z1 - pz], [cx - px, y3, r - pz]]], '#5a5852', { cat: 0, hint: [0, s, 0] });
+      }
+      disc(cx, y + s * 0.3, r, r * 0.2, s, '#2a2826', 6, { cat: 0 });
+    }
+  };
+
+  const st = S.style, trike = st === 'trike', [hx, hz] = S.head, [t0, t1, tz0, tz1] = S.tank, [s0, s1, sz] = S.seat, [bx, bz, bw] = S.bars, tw = S.tw;
+  const rearTop = S.rr * 2, frontTop = S.rf * 2;
+
+  // ---- wheels
+  wheel(S.wf, S.rf, tw, 0, st === 'dirt');
+  if (trike) for (const s of [-1, 1]) wheel(S.wr, S.rr, tw, s * 6.8);
+  else wheel(S.wr, S.rr, tw, 0, st === 'dirt' || st === 'bobber');
+
+  // ---- fork, clamp, frame, swingarm
+  for (const s of [-1, 1]) beam([S.wf, s * (tw + 0.6), S.rf], [hx, s * (tw + 0.4), hz], 1.1, 1.1, CHROME, { gloss: true });
+  box(hx - 1.3, hx + 1.1, -(tw + 1.1), tw + 1.1, hz - 0.8, hz + 0.6, '#3a3834', '#4a4844');
+  beam([hx - 0.6, 0, hz - 1.2], [3.5, 0, 3.8], 1.5, 1.5, FRAME);
+  beam([hx - 0.6, 0, hz - 0.4], [s0 + 2, 0, sz - 1.6], 1.3, 1.3, FRAME);
+  if (!trike) for (const s of [-1, 1]) beam([S.wr, s * (tw + 0.7), S.rr], [-3.5, s * 2.1, 4.6], 1.2, 1.5, FRAME);
+
+  // ---- engine: block, cooling fins, side cover, carb
+  box(-5, 5, -2.8, 2.8, 2.4, 8.6, '#4a4844', '#5a5852', { cat: 1 });
+  for (let k = 0; k < 4; k++) box(-3.6 + k * 2.2, -2.9 + k * 2.2, -3.3, 3.3, 5, 8.3, '#7a7870', '#8a8880');
+  disc(-1.2, -3.35, 4.2, 2.3, -1, CHROME, 10, { gloss: true });
+  disc(-1.2, 3.35, 4.2, 2.3, 1, '#3a3834', 10);
+  box(-2, 1, 2.8, 4.4, 6.5, 8.4, '#5a5852', '#6a6862');
+
+  // ---- tank (paint), fuel cap, seat
+  const tankPts = [[t0, -1.8], [t0 + 1.6, -2.9], [t1 - 2, -2.9], [t1, -1.6], [t1, 1.6], [t1 - 2, 2.9], [t0 + 1.6, 2.9], [t0, 1.8]];
+  if (st !== 'super') add(tankPts, tz0, tz1, base, light, { cat: 1, top: scalePts(tankPts, 0.86, 0.68), gloss: true });
+  add(circPts(t1 - 2.6, 0.6, 0.8, 8), tz1, tz1 + 0.45, CHROME, CHROME, { gloss: true });
+  add(rectXY(s0, s1, -2.4, 2.4), sz - 1.4, sz, '#241c16', '#3a2c20', { top: rectXY(s0 + 0.6, s1 - 0.6, -2, 2) });
+
+  // ---- fenders, tail light, headlight
+  if (!trike) {
+    box(S.wr - S.rr * 0.9, S.wr + S.rr * 0.5, -(tw + 0.7), tw + 0.7, rearTop + 0.2, rearTop + 1.1, base, light);
+    box(S.wr - S.rr - 0.4, S.wr - S.rr * 0.8, -(tw + 0.7), tw + 0.7, S.rr * 1.1, rearTop + 1.1, base, light);
+    box(S.wr - S.rr - 1, S.wr - S.rr - 0.35, -1.1, 1.1, rearTop - 0.6, rearTop + 0.7, TAIL, TAIL, { em: true });
+    box(S.wr - S.rr - 0.9, S.wr - S.rr - 0.4, -1.8, 1.8, S.rr * 1.2, rearTop - 0.8, '#cfc6a8', '#cfc6a8');
+  }
+  const ffz = frontTop + (st === 'dirt' ? 2.2 : 0.3);
+  box(S.wf - S.rf * 0.75, S.wf + S.rf * 0.7, -(tw + 0.5), tw + 0.5, ffz, ffz + 0.8, st === 'dirt' || st === 'bobber' ? base : dark, st === 'dirt' || st === 'bobber' ? light : shade(c, -0.25));
+  if (st !== 'super') {
+    box(hx + 0.8, hx + 2.6, -1.9, 1.9, hz - 3.4, hz - 0.6, FRAME, '#3a3834');
+    box(hx + 2.5, hx + 3, -1.5, 1.5, hz - 3, hz - 1, HEAD, HEAD, { em: true });
+  }
+
+  // ---- handlebars with risers, grips, mirrors
+  for (const s of [-1, 1]) beam([hx - 0.4, s * 1.4, hz + 0.4], [bx, s * 2.6, bz], 0.8, 0.8, FRAME);
+  beam([bx, -bw, bz], [bx, bw, bz], 0.8, 0.8, '#3a3834');
+  for (const s of [-1, 1]) {
+    box(bx - 0.5, bx + 0.5, s * (bw - 1.6), s * (bw + 0.2), bz - 0.5, bz + 0.5, BLACK, '#222');
+    beam([bx - 0.2, s * (bw - 2), bz + 0.4], [bx - 0.8, s * (bw - 1.2), bz + 3], 0.4, 0.4, FRAME);
+    box(bx - 1.2, bx - 0.4, s * (bw - 2), s * (bw - 0.4), bz + 2.8, bz + 3.6, '#9ab0c0', '#9ab0c0', { gloss: true });
+  }
+
+  // ---- exhaust pipes
+  const pipe = (s, up) => {
+    if (up) {      // upswept: along the side under the seat, ending high at the back
+      beam([2, s * 3.2, 3.4], [-6, s * 3.6, 7], 1.3, 1.3, CHROME, { gloss: true });
+      beam([-6, s * 3.6, 7], [S.wr - 2, s * 3.8, rearTop - 1], 2.2, 2.2, '#5a5852');
+    } else {
+      beam([2, s * 3.2, 3.4], [S.wr + 2, s * 3.4, S.rr], 1.3, 1.3, CHROME, { gloss: true });
+      beam([S.wr + 4, s * 3.6, S.rr], [S.wr - 3.5, s * 3.8, S.rr + 1.2], 2.4, 2.4, '#5a5852');
+    }
+  };
+  if (st === 'dirt') pipe(1, true);
+  else if (st === 'bobber') { pipe(1, true); pipe(-1, true); }
+  else if (st === 'chop' || st === 'cafe' || st === 'war') { pipe(1, false); pipe(-1, false); }
+  else if (!trike) pipe(1, false);
+
+  // ---- machine gun above the headlight
+  const gz = S.gunZ;
+  beam([hx - 0.4, 0, hz + 0.5], [hx - 0.8, 0, gz - 1], 0.9, 0.9, FRAME);
+  box(hx - 2.8, hx + 2, -1.4, 1.4, gz - 1, gz + 0.9, GUN, '#3a3a38');
+  box(hx - 2, hx + 0.6, 1.4, 3.2, gz - 1.1, gz + 0.6, '#4a5230', '#5a6238');
+  box(hx + 2, hx + 7, -0.5, 0.5, gz - 0.4, gz + 0.4, '#141414', '#2a2a2a');
+  box(hx + 5.6, hx + 7, -0.8, 0.8, gz - 0.7, gz + 0.7, '#222', '#333');
+
+  // ---- style extras
+  if (st === 'dirt') {
+    box(hx + 2.4, hx + 3.1, -2.6, 2.6, hz - 4, hz - 3.4, '#e8e2d2', '#e8e2d2');          // number board
+    for (const s of [-1, 1]) box(s0 + 1, s1 - 3, s * 2.4, s * 3.1, sz - 2.6, sz - 0.6, base, light);   // side panels
+  }
+  if (st === 'cafe') {
+    const cowl = rectXY(hx - 0.6, hx + 3.2, -2.9, 2.9);
+    add(cowl, hz - 4.2, hz + 0.7, base, light, { top: rectXY(hx - 0.2, hx + 2.4, -2.1, 2.1), gloss: true });
+    mesh([[[hx + 0.4, -2, hz + 0.7], [hx + 0.4, 2, hz + 0.7], [hx - 1.4, 1.6, hz + 2.6], [hx - 1.4, -1.6, hz + 2.6]]], GLASS, { hint: [1, 0, 0.6], gloss: true });
+    box(hx + 3.1, hx + 3.5, -1.4, 1.4, hz - 3.2, hz - 1.2, HEAD, HEAD, { em: true });
+    add(rectXY(s0 - 1, s0 + 3, -2.2, 2.2), sz - 1, sz + 1.6, base, light, { top: rectXY(s0 - 0.6, s0 + 2, -1.6, 1.6), gloss: true });   // seat hump
+    for (const s of [-1, 1]) disc(4.5, s * 2.95, (tz0 + tz1) / 2, 1.5, s, '#e8e2d2', 10);
+  }
+  if (st === 'super') {
+    const fair = [[-2, -3.2], [11, -3.1], [17, -1.4], [18.2, 0], [17, 1.4], [11, 3.1], [-2, 3.2]];
+    add(fair, 3, 11.8, base, light, { cat: 1, top: scalePts(fair, 0.9, 0.62), gloss: true });
+    add(tankPts, tz0, tz1, base, light, { cat: 1, top: scalePts(tankPts, 0.86, 0.68), gloss: true });
+    mesh([[[15, -2.1, 11.8], [15, 2.1, 11.8], [11.5, 1.6, 14.4], [11.5, -1.6, 14.4]]], GLASS, { hint: [1, 0, 0.5], gloss: true });
+    for (const s of [-1, 1]) box(17.6, 18.3, s * 0.4, s * 1.7, 8.4, 9.8, HEAD, HEAD, { em: true });
+    for (const s of [-1, 1]) box(-1, 9, s * 3.15, s * 3.4, 4, 7, dark, dark);                       // side vents
+    const tail = [[s0 - 4, -1.3], [s0 + 2.5, -2.4], [s0 + 2.5, 2.4], [s0 - 4, 1.3]];
+    add(tail, sz - 1, sz + 1.8, base, light, { top: scalePts(tail, 0.9, 0.7), gloss: true });
+    box(s0 - 4.4, s0 - 3.8, -1, 1, sz + 0.2, sz + 1.4, TAIL, TAIL, { em: true });
+  }
+  if (st === 'war' || st === 'scrap') {
+    const armored = st === 'war', s = S.side, yc = s * 10.5;
+    const tub = [[-10, yc - 3.6], [6, yc - 3.9], [11.5, yc - 1.4], [11.5, yc + 1.4], [6, yc + 3.9], [-10, yc + 3.6]];
+    wheel(-1, 5, 1.5, s * 15.4);
+    add(tub, 3.2, 9.6, armored ? STEEL : base, armored ? '#8a8678' : light, { cat: 1, top: scalePts(tub, 0.92, 0.82), gloss: true });
+    add(rectXY(-7.5, 2, yc - 2.4, yc + 2.4), 9.6, 9.75, '#1a1612', '#1a1612');
+    for (const x of [-6, 5]) beam([x, s * 2.2, 5], [x, s * 7, 5.6], 1, 1, FRAME);
+    box(-5.6, 3.6, s * 13.6, s * 17.2, 10.4, 11.2, dark, shade(c, -0.25));
+    if (armored) {
+      for (let k = 0; k < 3; k++) spike(11.5, yc - 1.4 + k * 1.4, 6, 4.5, 0.9, 1);
+      for (const x of [-8, -3, 2]) sideSpike(x, s * 14.3, 6.5, 3.5, 0.8, s);
+      for (let k = 0; k < 6; k++) { const x = -9 + k * 3.4; box(x - 0.4, x + 0.4, s * 14.2, s * 14.5, 8.2, 8.9, '#c8c2b0', '#c8c2b0'); }
+      for (const sy of [-1, 1]) box(1, 8, sy * 2.95, sy * 3.5, tz0 - 1, tz1 - 0.6, STEEL, STEEL);   // tank armor
+      for (const x of [-12, -8]) spike(x, -s * 1.2, rearTop + 1, 3.2, 0.8, 0);
+    } else {
+      add(circPts(-4, yc - 0.6, 2.6, 10), 9.6, 11.6, TIRE, '#222');
+      box(-1, 2.2, yc + 0.4, yc + 2.6, 9.6, 12.6, '#4f5a2a', '#5a6a32');
+      box(-9, -5.5, yc - 3, yc + 3, 9.6, 10.4, RUSTC, '#8a4a28');
+    }
+  }
+  if (st === 'chop') {
+    for (const s of [-1, 1]) beam([s0 + 0.5, s * 2.2, sz - 0.5], [s0 - 1.6, s * 2.2, sz + 6.5], 0.7, 0.7, CHROME, { gloss: true });   // sissy bar
+    beam([s0 - 1.6, -2.2, sz + 6.5], [s0 - 1.6, 2.2, sz + 6.5], 0.7, 0.7, CHROME, { gloss: true });
+    add(circPts(s0 - 2.5, 0, 2.8, 10), rearTop + 1.1, rearTop + 1.5, '#e8e2d2', '#e8e2d2');
+  }
+  if (trike) {
+    const rb = rectXY(S.wr - 5.5, S.wr + 5.5, -4.8, 4.8);
+    add(rb, S.rr - 1.5, S.rr + 4.2, base, light, { cat: 1, top: rectXY(S.wr - 5, S.wr + 5, -4.2, 4.2), gloss: true });
+    beam([S.wr, -6.8, S.rr], [S.wr, 6.8, S.rr], 1.2, 1.2, FRAME);
+    for (const s of [-1, 1]) {
+      box(S.wr - S.rr * 0.9, S.wr + S.rr * 0.8, s * 4.6, s * 9.2, rearTop + 0.2, rearTop + 1.1, base, light);
+      box(S.wr - 6, S.wr - 5.5, s * 1.2, s * 3.6, S.rr + 1, S.rr + 3, TAIL, TAIL, { em: true });
+      beam([S.wr + 3, s * 3, S.rr + 4.2], [S.wr + 2.5, s * 3, S.rr + 10], 1.4, 1.4, '#4a4844');            // stacks
+      box(S.wr + 1.8, S.wr + 3.3, s * 2.2, s * 3.8, S.rr + 9.6, S.rr + 10.4, RUSTC, '#1a1612');
+    }
+    box(S.wr - 2, S.wr + 3.5, -2.6, 2.6, S.rr + 4.2, S.rr + 6.8, '#5a5852', '#6a6862');                  // blower
+    beam([S.wr + 4, 0, 4], [0, 0, 4], 1.4, 1.4, FRAME);
+  }
+  if (st === 'bobber') {
+    for (const k of [0, 1, 2]) spike(S.wr - 3 + k * 2.6, 0, rearTop + 1.1, 2.6, 0.7, 0);
+    for (const k of [0, 1]) spike(S.wf - 1.5 + k * 2.6, 0, ffz + 0.8, 2.2, 0.6, 0);
+    for (const s of [-1, 1]) beam([s0 + 1, s * 1.6, sz - 1.4], [s0 + 1, s * 1.6, sz - 4], 0.6, 0.6, CHROME, { gloss: true });   // seat springs
+    add(circPts(hx + 2.8, 0, 1.6, 8), hz - 3.6, hz - 0.8, '#ece4d0', '#ece4d0');                          // skull lamp
+  }
+
+  // ---- rider: leather jacket, steel shoulder pads, helmet in the team color
+  const hip = [S.hip, 0, sz + 0.6], sh = [S.hip + S.lean, 0, sz + 0.6 + S.rise];
+  beam(hip, sh, 5.2, 3.4, LEATHER);
+  box(hip[0] - 1.6, hip[0] + 1.6, -2.7, 2.7, sz + 0.3, sz + 1.6, '#1e1814', '#2a2018');
+  for (const s of [-1, 1]) box(sh[0] - 1.6, sh[0] + 1.4, s * 1.5, s * 3.6, sh[2] - 1.4, sh[2] + 0.3, STEEL, '#8a8678', { gloss: true });
+  spike(sh[0] - 0.2, -2.6, sh[2] + 0.3, 2.2, 0.5, 0);
+  for (const s of [-1, 1]) {
+    beam([sh[0], s * 2.9, sh[2] - 0.8], [bx - 0.3, s * (bw - 1.3), bz + 0.4], 1.5, 1.5, LEATHER);
+    box(bx - 0.9, bx + 0.6, s * (bw - 2.2), s * (bw - 0.6), bz - 0.3, bz + 1, BLACK, '#222');
+    const fwdLeg = st === 'chop', knee = fwdLeg ? [S.hip + 6.5, s * 3.4, sz + 1] : [S.hip + 5.5, s * 3.3, sz - 0.8];
+    const foot = fwdLeg ? [S.hip + 11, s * 3.4, 4] : [S.hip + 3.6, s * 3.1, 3.2];
+    beam([hip[0] + 0.5, s * 2, sz + 0.3], knee, 2, 2, PANTS);
+    beam(knee, foot, 1.7, 1.7, PANTS);
+    box(foot[0] - 0.8, foot[0] + 2.4, s * 2.4, s * 4, 2.2, 3.9, BLACK, '#222');
+  }
+  const hc = [sh[0] + 1, sh[2] + 1.4];
+  box(sh[0] - 0.2, sh[0] + 1.6, -1, 1, sh[2] - 0.2, hc[1], '#2a2018', '#2a2018');                         // neck
+  add(circPts(hc[0], 0, 2.5, 12), hc[1] - 0.8, hc[1] + 1.9, base, light, { top: circPts(hc[0] + 0.1, 0, 1.5, 12), gloss: true });
+  box(hc[0] + 1.7, hc[0] + 2.6, -1.6, 1.6, hc[1] - 0.2, hc[1] + 1.1, '#1a2028', '#1a2028', { gloss: true });   // visor
+  if (rng() < 0.5) for (let k = 0; k < 4; k++) box(hc[0] - 1.6 + k * 0.9, hc[0] - 0.9 + k * 0.9, -0.3, 0.3, hc[1] + 1.6, hc[1] + 2.4, '#d83a1a', '#e8561c');   // mohawk crest
+
+  // ---- rust spots on the tank / fenders
+  for (let k = 0; k < 3; k++) { const x0 = t0 + 1 + rng() * (t1 - t0 - 4), yy = (rng() - 0.5) * 2.4; add(rectXY(x0, x0 + 1 + rng() * 2, yy - 0.5, yy + 0.5), tz1, tz1 + 0.12, RUSTC, RUSTC); }
+
+  // ---- per-rival paint & add-ons (simplified versions of the car kits)
+  const col2 = K.col2 || '#1c1a18';
+  const tankA = { x0: t0 + 1.4, x1: t1 - 1, z: tz1, w: 1.9 }, rearA = trike ? { x0: S.wr - 5, x1: S.wr + 5, z: S.rr + 4.2, w: 4 } : { x0: S.wr - S.rr * 0.8, x1: S.wr + S.rr * 0.4, z: rearTop + 1.1, w: tw + 0.5 };
+  const plate = (pts, z, col) => add(pts, z, z + 0.14, col, col);
+  const areas = [tankA, rearA];
+  for (const dec of K.decals || []) {
+    const a = tankA;
+    if (dec === 'flames') for (const [sc, col, zo] of [[1, '#e8561c', 0.15], [0.62, '#ffc83a', 0.3]]) {
+      const pts = [[a.x1, -a.w * sc]], n = 3, len = (a.x1 - a.x0) * 0.95;
+      for (let k = 0; k < n; k++) { const yc = -a.w * sc + (k + 0.5) * (2 * a.w * sc / n); pts.push([a.x1 - len * sc * (0.55 + 0.45 * rng()), yc]); pts.push([a.x1 - 1.5 * sc, yc + a.w * sc / n]); }
+      pts.push([a.x1, a.w * sc]);
+      plate(pts, a.z + zo, col);
+    }
+    if (dec === 'twotone') areas.forEach(r => plate(rectXY(r.x0, r.x1, -r.w * 0.4, r.w * 0.4), r.z + 0.15, col2));
+    if (dec === 'checker') { const nx = 4, ny = 2, dx = (a.x1 - a.x0) / nx, dy = 2 * a.w / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) plate(rectXY(a.x0 + i * dx, a.x0 + (i + 1) * dx, -a.w + j * dy, -a.w + (j + 1) * dy), a.z + 0.15, (i + j) % 2 ? '#141414' : '#e8e2d2'); }
+    if (dec === 'hazard') { const n = 5, dx = (a.x1 - a.x0) / n; for (let k = 0; k < n; k++) plate([[a.x0 + k * dx, -a.w], [a.x0 + (k + 0.6) * dx, -a.w], [a.x0 + (k + 1.2) * dx, a.w], [a.x0 + (k + 0.6) * dx, a.w]].map(([x, y]) => [Math.min(x, a.x1), y]), a.z + 0.2, k % 2 ? '#141210' : '#e0b41c'); }
+    if (dec === 'teeth') {
+      plate([[a.x1, -a.w], [a.x1, a.w], [a.x1 - 2.6, a.w * 0.7], [a.x1 - 3.4, 0], [a.x1 - 2.6, -a.w * 0.7]], a.z + 0.15, '#7a1010');
+      for (let k = 0; k < 4; k++) { const y = -a.w * 0.8 + (k + 0.5) * (1.6 * a.w / 4); plate([[a.x1, y - 0.5], [a.x1, y + 0.5], [a.x1 - 1.8, y]], a.z + 0.3, '#f4f0e4'); }
+    }
+    if (dec === 'skull') {
+      const cx = (a.x0 + a.x1) / 2, sc = 0.55;
+      plate(circPts(cx + 0.8 * sc, 0, 3.2 * sc, 12), a.z + 0.15, '#ece4d0');
+      plate(rectXY(cx - 3.2 * sc, cx - 0.5 * sc, -1.8 * sc, 1.8 * sc), a.z + 0.15, '#ece4d0');
+      for (const sy of [-1, 1]) plate(circPts(cx + 1 * sc, sy * 1.3 * sc, 0.9 * sc, 8), a.z + 0.3, '#141210');
+    }
+    if (dec === 'camo') { const cols = ['#5a6a3a', '#b8a070', '#3a3a2a', '#7a6a4a']; for (const r of areas) for (let k = 0; k < 3; k++) { const cx = r.x0 + rng() * (r.x1 - r.x0), cy = (rng() - 0.5) * 2 * r.w * 0.7, rr = 0.8 + rng() * 1.2; plate(circPts(cx, cy, rr, 7).map(([x, y]) => [clamp(x, r.x0, r.x1), clamp(y, -r.w, r.w)]), r.z + 0.15 + k * 0.01, cols[k % 4]); } }
+    if (dec === 'rustheavy') for (let k = 0; k < 6; k++) { const r = areas[k % 2], x0 = r.x0 + rng() * (r.x1 - r.x0 - 1.5), w = 1 + rng() * 2, yy = (rng() - 0.5) * 2 * r.w * 0.7; plate(rectXY(x0, Math.min(r.x1, x0 + w), yy - 0.6, yy + 0.6), r.z + 0.16, k % 3 ? RUSTC : '#5a2a12'); }
+  }
+  for (const ad of K.addons || []) {
+    if (ad === 'zoomies') for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const x = -3 + k * 2.6; box(x, x + 1, s * 3.3, s * 4.3, 5, 11 + k, '#4a4844', '#1a1612'); box(x - 0.2, x + 1.2, s * 3.2, s * 4.4, 10.4 + k, 11 + k, RUSTC, '#1a1612'); }
+    if (ad === 'flags') for (const s of (S.side ? [-S.side] : [-1, 1])) {
+      const ax = S.wr - 1.5, ay = s * 2.6, top = 21.2, z0 = trike ? S.rr + 4 : rearTop + 1;
+      box(ax - 0.3, ax + 0.3, ay - 0.3, ay + 0.3, z0, top, FRAME, FRAME);
+      const fl = [[ax, ay, top], [ax - 5.5, ay + s * 0.5, top - 0.8], [ax - 5.5, ay + s * 0.5, top - 3.8], [ax, ay, top - 3]];
+      const fc = s < 0 || S.side ? (K.flag || '#8a2418') : col2;
+      mesh([fl], fc, { hint: [0, 1, 0] }); mesh([fl.slice().reverse()], fc, { hint: [0, -1, 0] });
+    }
+    if (ad === 'roofTires' || ad === 'bedjunk') add(circPts(rearA.x0 + 2.5, 0, 3.2, 12), rearA.z, rearA.z + 1.8, TIRE, '#222');
+    if (ad === 'ladder' || ad === 'bedjunk') box(rearA.x0 - 1, rearA.x0 + 3, -2.6, 2.6, rearA.z + (ad === 'bedjunk' ? 1.8 : 0), rearA.z + (ad === 'bedjunk' ? 4.2 : 2.6), '#5a4a32', '#6a5a3e');
+    if (ad === 'harpoon') { box(-6, S.wf + 6, 4.3, 5, 9.2, 9.9, '#3a3028', '#4a3a2c'); spike(S.wf + 6, 4.65, 9.55, 4, 0.9, 1, '#8a8a80'); }
+    if (ad === 'saws') { const cx = S.wf + 1, cy = tw + 4.2, pts = []; for (let k = 0; k < 20; k++) { const a = k / 20 * TAU, rr = k % 2 ? 3.4 : 4.4; pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); } add(pts, S.rf - 0.3, S.rf + 0.3, '#8a8a80', '#cfcabe', { gloss: true }); box(S.wf - 1, cx, tw, cy, S.rf - 0.4, S.rf + 0.4, FRAME, '#3a3834'); }
+    if (ad === 'ram') add([[S.wf + S.rf - 1.5, -4.5], [S.wf + S.rf + 4.5, 0], [S.wf + S.rf - 1.5, 4.5]], 1.5, 6.5, STEEL, '#8a8678', { gloss: true });
+    if (ad === 'cage') { for (const s of [-1, 1]) beam([s0 + 1, s * 2.4, sz - 0.6], [s0 - 0.5, s * 2.4, sz + 5.5], 0.7, 0.7, '#3a3834'); beam([s0 - 0.5, -2.4, sz + 5.5], [s0 - 0.5, 2.4, sz + 5.5], 0.7, 0.7, '#3a3834'); }
+    if (ad === 'bigspikes') for (const s of [-1, 1]) for (const x of [-4, 1, 6]) sideSpike(x, s * 3.4, 6, 4, 0.8, s);
+  }
+  const k = BIKE_SC, sc2 = pts => pts.map(([x, y]) => [x * k, y * k]);
+  P.forEach(p => { if (p.mesh) p.mesh = p.mesh.map(f => f.map(v => v.map(q => q * k))); else { p.pts = sc2(p.pts); p.top = sc2(p.top); p.z0 *= k; p.z1 *= k; } });
   return P;
 }
 

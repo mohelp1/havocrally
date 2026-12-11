@@ -3,7 +3,7 @@
 //  HAVOC RALLY – race: physics, AI, weapons, pickups, effects
 // ============================================================
 
-const CAR_R = 12, CAR_OFF = 10;            // two collision circles per car
+const CAR_R = VEHICLE === 'bike' ? 9 : 12, CAR_OFF = VEHICLE === 'bike' ? 13 : 10;   // two collision circles per vehicle (bikes are slimmer)
 const LITE = MOBILE_UI || LOW_MEM;          // phones: fewer particles/overlays for a smooth frame rate
 const CAM_ZOOM = MOBILE_UI ? 1.3 : 1.12, GUN_Z = 11;   // closer camera on phones
 const BULLET_SPEED = 1450, BULLET_LIFE = 0.42, FIRE_GAP = 0.085;
@@ -71,8 +71,8 @@ class Car {
     this.weapons = ['mg'].concat(o.flame ? ['flame'] : [], o.bazooka ? ['rocket'] : []); this.wsel = 0;
     this.flameFuel = o.flame ? 100 : 0; this.rockets = o.bazooka ? (o.rockets || 0) : 0; this.rocketCd = 0;
     this.burnT = 0; this.burnSrc = null; this.flameFx = 0; this.burnFx = 0;
-    const S3 = CAR3[o.stats.shape];
-    this.gunZ = S3.roofGun ? S3.cz + 1.8 : S3.bz1 + 1.6; this.gunX = S3.gunRoof ? S3.gunRoof[1] : S3.roofGun ? S3.cabTop[1][0] + 9 : S3.gun[1];
+    const gun = vehGun(o.stats.shape);
+    this.gunZ = gun.z; this.gunX = gun.x;
     this.fwd = 0; this.lat = 0; this.offroad = false; this.skidT = 0; this.smokeT = 0;
     // AI state
     this.lane = 0; this.laneTarget = 0; this.laneT = 0; this.stuckT = 0; this.revT = 0; this.burstT = 0; this.wrongT = 0;

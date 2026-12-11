@@ -196,7 +196,7 @@ class GarageScene extends Phaser.Scene {
     panel(this, x, y, w, h, CARS[c.car].name.toUpperCase());
     const st = carStats(c.car, c.up, c.mg);
     this.add.image(x + w / 2 + 10, y + 150, 'soft').setTint(0x000000).setAlpha(0.5).setScale(3, 1.1).setDepth(0.5);
-    addCarImage(this, x + w / 2, y + 144, st.shape, PLAYER_COLOR, 1.45, 0.5).setDepth(1);   // static showcase angle
+    addCarImage(this, x + w / 2, y + 144, st.shape, PLAYER_COLOR, 1.45 * SHOW_SC, 0.5).setDepth(1);   // static showcase angle
     const fr = statFracs(st);
     [['speed', fr.speed], ['accel', fr.accel], ['handling', fr.handling], ['armor', fr.hp]].forEach(([k, v], j) => statBar(this, x + 22, y + 198 + j * 30, w - 44, t(k), v));
     // condition + repair (blinks below 60 %)
@@ -332,7 +332,7 @@ class GarageScene extends Phaser.Scene {
       if (i === c.car) g.lineStyle(3, 0xffb52a, 1).strokeRect(x, y, w, h);
       layer.add(g);
       layer.add(this.add.text(x + w / 2, y + 32, car.name.toUpperCase(), { fontFamily: FONT, fontSize: '30px', color: '#ffffff', stroke: '#000', strokeThickness: 4, resolution: 2 }).setOrigin(0.5));
-      layer.add(addCarImage(this, x + w / 2, y + 140, car.shape, PLAYER_COLOR, 1.45, 0.5));
+      layer.add(addCarImage(this, x + w / 2, y + 140, car.shape, PLAYER_COLOR, 1.45 * SHOW_SC, 0.5));
       const st = carStats(i, { engine: 0, tires: 0, plating: 0 }, 0), fr = statFracs(st);
       [['speed', fr.speed], ['accel', fr.accel], ['handling', fr.handling], ['armor', fr.hp]].forEach(([k, v], j) => {
         const by = y + 190 + j * 30;
@@ -454,7 +454,7 @@ class VictoryScene extends Phaser.Scene {
     this.add.text(UW / 2, 170, t('victory'), { fontFamily: FONT, fontSize: '68px', color: '#ffe14a', stroke: '#5a2a00', strokeThickness: 10, resolution: 2 }).setOrigin(0.5);
     this.add.text(UW / 2, 260, t('victoryTxt'), { fontFamily: FONT_B, fontSize: '24px', fontStyle: 'bold', color: '#ffffff', resolution: 2 }).setOrigin(0.5);
     this.add.text(UW / 2, 310, t('stats', c.races, c.wins, c.kills), { fontFamily: FONT_B, fontSize: '20px', color: '#b0b0bc', resolution: 2 }).setOrigin(0.5);
-    addCarImage(this, UW / 2, 460, CARS[c.car].shape, PLAYER_COLOR, 2.2, 0.5);
+    addCarImage(this, UW / 2, 460, CARS[c.car].shape, PLAYER_COLOR, 2.2 * SHOW_SC, 0.5);
     makeButton(this, UW / 2 - 170, 600, 300, 64, t('cont'), () => this.scene.start('garage'), { color: 0x5f8a2a });
     makeButton(this, UW / 2 + 170, 600, 300, 64, t('newCareer'), () => { Save.clear(); G.career = newCareer(); Save.store(G.career); this.scene.start('garage'); }, { color: 0x8a2a2a, size: 22 });
     this.time.addEvent({ delay: 60, loop: true, callback: () => {
