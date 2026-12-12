@@ -3,9 +3,6 @@
 //  HAVOC RALLY – data, texts, career, save
 // ============================================================
 
-// 'bike' = motorcycles with riders, 'car' = the original war cars (models in art.js)
-const VEHICLE = 'bike';
-const VEH = VEHICLE === 'bike' ? 'bike' : 'car';
 const GH = 720, UW = 1280;                   // UW = width of the centered menu layout
 // game width follows the screen's aspect ratio (landscape), so wide phones are filled edge to edge
 // phones outside Poki go fullscreen on the first tap (address bar hidden): size the game for the whole screen then
@@ -42,7 +39,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 const STR = {
     subtitle: 'Gasoline. Guns. Glory.',
     play: 'PLAY', cont: 'CONTINUE', newCareer: 'NEW CAREER', sure: 'REALLY DELETE?', yesDelete: 'YES, RESTART', cancel: 'CANCEL',
-    newCareerWarn: `All your money, ${VEH}s, upgrades and points will be lost.`,
+    newCareerWarn: 'All your money, cars, upgrades and points will be lost.',
     controls: 'Arrows / WASD – drive   ·   Space – fire   ·   Q – switch weapon   ·   F – flame   ·   R – rocket   ·   X – mine   ·   Shift – nitro   ·   Esc – pause',
     controlsTouch: 'Touch: ◀ ▶ steer, throttle is automatic, weapon buttons fire directly',
     garage: 'SCRAP GARAGE', points: 'Points', raceNo: 'Race #{0}',
@@ -65,14 +62,14 @@ const STR = {
     results: 'RESULTS', place: 'Place', name: 'Driver', pts: 'Points', kills: 'Wrecks',
     prizeMoney: 'Prize money', bounty: 'Wreck bounties', pickups: 'Cash pickups', total: 'Total',
     double: '▶ DOUBLE THE PRIZE', doubled: 'PRIZE DOUBLED!', toGarage: 'TO GARAGE', out: 'wrecked',
-    youWrecked: `Your ${VEH} was wrecked – no prize.`,
+    youWrecked: 'Your car was wrecked – no prize.',
     victory: 'HAVOC RALLY CHAMPION!', victoryTxt: 'You beat the Black Baron. The wasteland roads are yours now.',
-    stats: 'Races: {0}   ·   Wins: {1}   ·   Rivals wrecked: {2}',
-    owned: `YOUR ${VEH.toUpperCase()}`, buyFor: 'BUY  {0}', tradeIn: `Trade-in for your ${VEH}: {0}`, close: 'CLOSE',
+    stats: 'Races: {0}   ·   Wins: {1}   ·   Cars wrecked: {2}',
+    owned: 'YOUR CAR', buyFor: 'BUY  {0}', tradeIn: 'Trade-in for your car: {0}', close: 'CLOSE',
     noMoney: 'Not enough cash!', bought: 'Purchased!', rotate: 'Please rotate your device',
     carDesc: ['Rusty little bug with a spiked bumper. Runs on hope.', 'Blown hot-rod coupe. Loud, fast and angry.', 'Low wedge with a wing and a supercharger. Sticks to the sand.', 'Scrap-plated war truck. Ramming it is a mistake.'],
-    upDesc: { engine: 'top speed & acceleration', tires: 'grip & steering', plating: `${VEH} durability`, mg: 'machine gun damage', mines: 'pack of 3 mines', nitro: 'one nitro charge',
-      flame: 'short range, sets rivals on fire', bazooka: 'slow rockets, huge damage', rockets: 'pack of 2 rockets' },
+    upDesc: { engine: 'top speed & acceleration', tires: 'grip & steering', plating: 'car durability', mg: 'machine gun damage', mines: 'pack of 3 mines', nitro: 'one nitro charge',
+      flame: 'short range, sets cars on fire', bazooka: 'slow rockets, huge damage', rockets: 'pack of 2 rockets' },
     flame: 'Flamethrower', bazooka: 'Bazooka', rockets: 'Rockets', ownedW: 'OWNED', standingsBtn: 'STANDINGS', back: 'BACK',
 };
 function t(k, ...a) {
